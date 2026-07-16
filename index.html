@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Cute Logbook Magang Multi-User 🌸</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #fff5f5;
+            --primary-color: #ffb7b2;
+            --secondary-color: #ffdac1;
+            --accent-color: #b5ead7;
+            --text-color: #6d5959;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* SCREEN LOGIN */
+        #loginScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 999;
+        }
+        .login-box {
+            background: #fff; padding: 40px; border-radius: 25px;
+            border: 4px solid var(--primary-color); box-shadow: 0 10px 0 var(--primary-color);
+            text-align: center; max-width: 450px; width: 90%;
+        }
+        .user-btn {
+            width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 12px;
+            font-family: 'Fredoka One', cursive; font-size: 1.1rem; cursor: pointer; transition: transform 0.1s;
+        }
+        .btn-nur { background-color: #ffb7b2; color: white; box-shadow: 0 4px 0 #e09e99; }
+        .btn-hus { background-color: #a1c4fd; color: white; box-shadow: 0 4px 0 #85a5df; }
+
+        /* APP LAYOUT */
+        #appContainer { display: none; width: 100%; height: 100%; position: relative; }
+
+        /* SIDEBAR ALA GEMINI AI (SMOOTH TRANSITION & SHADOW GLIDE) */
+        .sidebar {
+            width: 350px; min-width: 280px; max-width: 550px;
+            background-color: #fffdfd; border-right: 1px solid #ffe5d9;
+            display: flex; flex-direction: column; padding: 20px 15px; box-sizing: border-box; height: 100%;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s, opacity 0.2s;
+            overflow: hidden;
+        }
+        
+        /* Ketika sidebar ditutup ala Gemini, dia menciut habis */
+        .sidebar.closed {
+            width: 0px;
+            min-width: 0px;
+            padding: 20px 0px;
+            border-right: none;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .resizer {
+            width: 6px; background-color: transparent; cursor: col-resize; height: 100%;
+            border-left: 2px dashed var(--primary-color); position: relative; z-index: 10;
+        }
+        .resizer.hidden { display: none; }
+
+        .sidebar-header {
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;
+            white-space: nowrap;
+        }
+
+        .sidebar h2 {
+            font-family: 'Fredoka One', cursive; color: #ff8b94; font-size: 1.2rem; margin: 0;
+        }
+
+        /* TOMBOL HAMBURGER MENU GEMINI STYLE */
+        .menu-btn {
+            background: none; border: none; font-size: 1.5rem; color: var(--text-color);
+            cursor: pointer; padding: 5px 10px; border-radius: 8px; transition: background 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .menu-btn:hover { background-color: var(--secondary-color); }
+
+        /* USER TAB SWITCHER DI SIDEBAR */
+        .tab-bar { display: flex; gap: 5px; margin-bottom: 10px; white-space: nowrap;}
+        .tab-btn {
+            flex: 1; padding: 8px; font-family: 'Fredoka One', cursive; font-size: 0.8rem;
+            border: 2px solid #ddd; background: #fff; border-radius: 8px; cursor: pointer; text-align: center;
+        }
+        .tab-btn.active {
+            background-color: var(--secondary-color); border-color: #ffdac1; color: #d48c5f;
+        }
+
+        .table-mini-container {
+            flex-grow: 1; overflow-y: auto; border: 2px solid #ffe5d9;
+            border-radius: 12px; background: #fffdfb; padding: 5px;
+        }
+        .logbook-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+        .logbook-table th, .logbook-table td { border: 1px solid #6d5959; padding: 6px; text-align: left; }
+        .logbook-table th { background-color: #ffdac1; font-family: 'Fredoka One', cursive; color: #d48c5f; text-align: center; }
+
+        /* MAIN CONTENT DASHBOARD (LEBAR OTOMATIS MENYESUAIKAN SIDEBAR CLOSURE) */
+        .main-content {
+            flex-grow: 1; padding: 25px; box-sizing: border-box;
+            overflow-y: auto; display: flex; flex-direction: column; gap: 15px; height: 100%;
+        }
+        
+        .nav-header-box {
+            display: flex; align-items: center; gap: 15px; width: 100%;
+        }
+
+        header {
+            background-color: var(--card-bg); border-radius: 20px; padding: 15px 20px;
+            box-shadow: 0 5px 0 var(--primary-color); border: 3px solid var(--primary-color);
+            position: relative; flex-grow: 1;
+        }
+        
+        .logout-link {
+            position: absolute; top: 15px; right: 20px; font-family: 'Fredoka One', cursive;
+            color: #ff8b94; cursor: pointer; font-size: 0.9rem; text-decoration: underline;
+        }
+        
+        h1 { font-family: 'Fredoka One', cursive; color: #ff8b94; margin: 0 0 5px 0; font-size: 1.6rem; }
+        
+        .info-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 8px; font-size: 0.85rem; background: #fff9f9; padding: 10px;
+            border-radius: 12px; border: 2px dashed var(--primary-color);
+        }
+
+        .form-section {
+            background-color: var(--card-bg); border-radius: 20px; padding: 25px;
+            border: 3px solid var(--accent-color); box-shadow: 0 6px 0 var(--accent-color);
+            max-width: 800px; width: 100%; margin: 10px 0;
+        }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-weight: 700; margin-bottom: 4px; font-size: 0.95rem; }
+        input, textarea {
+            width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 10px;
+            font-family: 'Quicksand', sans-serif; box-sizing: border-box; outline: none;
+        }
+
+        .btn {
+            font-family: 'Fredoka One', cursive; padding: 12px 20px; border: none;
+            border-radius: 10px; cursor: pointer; font-size: 0.9rem; margin-right: 5px;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-submit { background-color: #ffb7b2; color: white; box-shadow: 0 4px 0 #e09e99; }
+        .btn-pdf { background-color: #ff9aa2; color: white; box-shadow: 0 4px 0 #d6767e; padding: 6px 12px; font-size: 0.75rem;}
+        .btn-word { background-color: #b5ead7; color: #3b6e5c; box-shadow: 0 4px 0 #89c4b1; padding: 6px 12px; font-size: 0.75rem;}
+        .btn-ai {
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            color: #4a5568; box-shadow: 0 4px 0 #a0b6df; font-size: 0.8rem;
+            padding: 6px 12px; margin-top: 5px; display: inline-flex; align-items: center; gap: 5px;
+        }
+        .btn-sm-action { padding: 2px 4px; font-size: 0.7rem; cursor: pointer; border-radius: 4px; border: none; }
+    </style>
+</head>
+<body>
+
+<div id="loginScreen">
+    <div class="login-box">
+        <h2 style="font-family: 'Fredoka One', cursive; color: #ff8b94; margin-bottom: 5px;">🌸 Selamat Datang Siswa Magang 🌸</h2>
+        <p style="font-weight: bold; color: #888; margin-bottom: 25px;">Silakan Pilih Akun Kamu Untuk Mengisi Logbook</p>
+        <button class="user-btn btn-nur" onclick="loginAs('nurmiyaty')">Nurmiyaty (230104040083)</button>
+        <button class="user-btn btn-hus" onclick="loginAs('husin')">Husin Nafarin R. (230104040122)</button>
+    </div>
+</div>
+
+<div id="appContainer">
+    <div class="sidebar" id="mySidebar">
+        <div class="sidebar-header">
+            <h2>📚 Arsip Bersambung</h2>
+            <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+        </div>
+        
+        <div class="tab-bar">
+            <button class="tab-btn active" id="tabNurBtn" onclick="switchTab('nurmiyaty')">Nurmiyaty</button>
+            <button class="tab-btn" id="tabHusBtn" onclick="switchTab('husin')">Husin Nafarin</button>
+        </div>
+
+        <div style="margin-bottom: 10px; display: flex; justify-content: center; gap: 5px;">
+            <button class="btn btn-pdf" onclick="exportActiveTabPDF()">Cetak PDF 🟥</button>
+            <button class="btn btn-word" onclick="exportActiveTabWord()">Cetak Word 🟦</button>
+        </div>
+
+        <div class="table-mini-container">
+            <table class="logbook-table">
+                <thead>
+                    <tr>
+                        <th style="width: 8%">No</th>
+                        <th style="width: 27%">Tanggal</th>
+                        <th style="width: 25%">Kegiatan</th>
+                        <th style="width: 28%">Detail Pekerjaan</th>
+                        <th style="width: 12%">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="logTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="resizer" id="sidebarResizer"></div>
+
+    <div class="main-content">
+        <div class="nav-header-box">
+            <button class="menu-btn" id="mainMenuBtn" style="display: none; padding: 12px;" onclick="toggleSidebar()">☰</button>
+            
+            <header>
+                <span class="logout-link" onclick="logout()">Ganti Akun 🚪</span>
+                <h1>🌸 My Cute Logbook Magang 🌸</h1>
+                <div class="info-grid">
+                    <div><strong>Nama Aktif:</strong> <span id="infoNama">-</span></div>
+                    <div><strong>NIM:</strong> <span id="infoNIM">-</span></div>
+                    <div><strong>Instansi:</strong> PT. Yassa Pratama Abadi</div>
+                    <div><strong>Pembimbing:</strong> Pak Yoga</div>
+                </div>
+            </header>
+        </div>
+
+        <div class="form-section">
+            <h3 style="color: #83c5be;" id="form-title">📝 Input Log Hari Ini</h3>
+            <form id="logForm">
+                <input type="hidden" id="editIndex">
+                <div class="form-group">
+                    <label for="tanggal">Hari / Tanggal :</label>
+                    <input type="date" id="tanggal" required>
+                </div>
+                <div class="form-group">
+                    <label for="kegiatan">Nama Kegiatan :</label>
+                    <input type="text" id="kegiatan" placeholder="Contoh: Pembuatan modul CRUD database..." required>
+                </div>
+                <div class="form-group">
+                    <label for="detail">Detail Pelaksanaan Pekerjaan :</label>
+                    <textarea id="detail" rows="6" placeholder="Tulis rincian tugas atau klik tombol AI dibawah..." required></textarea>
+                    <button type="button" class="btn btn-ai" onclick="generateAIDescription()">🐳 Generate via DeepSeek</button>
+                </div>
+                <button type="submit" class="btn btn-submit" id="btn-save">Simpan Log ke Arsip 📑</button>
+                <button type="button" class="btn" id="btn-cancel" style="display:none; background:#ddd;" onclick="resetForm()">Batal</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DEEPSEEK_API_KEY = "sk-6ec1d7c34e3f42658758a860ede31603";
+    const API_URL = 'https://logbook-magang.infinityfreeapp.com/api.php';
+
+    const users = {
+        nurmiyaty: { nama: "Nurmiyaty", nim: "230104040083" },
+        husin: { nama: "Husin Nafarin Ramadani", nim: "230104040122" }
+    };
+
+    let currentUser = null; 
+    let activeTab = 'nurmiyaty'; 
+    let currentData = [];
+
+    // FITUR SMOOTH OPEN/CLOSE SIDEBAR BERSAMPINGAN PERSIS GEMINI AI
+    function toggleSidebar() {
+        const sidebar = document.getElementById('mySidebar');
+        const resizer = document.getElementById('sidebarResizer');
+        const mainMenuBtn = document.getElementById('mainMenuBtn');
+        
+        sidebar.classList.toggle('closed');
+        
+        if (sidebar.classList.contains('closed')) {
+            resizer.classList.add('hidden');
+            mainMenuBtn.style.display = 'block'; // Munculkan ikon hamburger di dashboard
+        } else {
+            resizer.classList.remove('hidden');
+            mainMenuBtn.style.display = 'none'; // Sembunyikan ikon hamburger di dashboard karena sidebar terbuka
+        }
+    }
+
+    // PROSES LOGIN
+    function loginAs(userKey) {
+        currentUser = users[userKey];
+        activeTab = userKey; 
+        
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'flex';
+        
+        document.getElementById('infoNama').innerText = currentUser.nama;
+        document.getElementById('infoNIM').innerText = currentUser.nim;
+        
+        updateTabVisuals();
+        resetForm();
+        fetchLogs();
+    }
+
+    function logout() {
+        document.getElementById('loginScreen').style.display = 'flex';
+        document.getElementById('appContainer').style.display = 'none';
+    }
+
+    function switchTab(userKey) {
+        activeTab = userKey;
+        updateTabVisuals();
+        fetchLogs();
+    }
+
+    function updateTabVisuals() {
+        document.getElementById('tabNurBtn').classList.toggle('active', activeTab === 'nurmiyaty');
+        document.getElementById('tabHusBtn').classList.toggle('active', activeTab === 'husin');
+    }
+
+    // DEEPSEEK GENERATOR
+    async function generateAIDescription() {
+        const kegiatan = document.getElementById('kegiatan').value;
+        const detailTextArea = document.getElementById('detail');
+        if(!kegiatan) { alert("Isi kolom 'Nama Kegiatan' dulu ya! 🥰"); return; }
+        detailTextArea.placeholder = "DeepSeek sedang merangkai laporan magang pintar... 🐳✨";
+        detailTextArea.value = "";
+
+        try {
+            const response = await fetch("https://api.deepseek.com/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${DEEPSEEK_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: "deepseek-chat",
+                    messages: [
+                        { role: "system", content: "Kamu adalah asisten logbook magang TI profesional. Tulis jawaban terstruktur langsung ke poin teknis tanpa basa-basi pembuka, jangan gunakan markdown bintang (**)." },
+                        { role: "user", content: `Berdasarkan kegiatan: "${kegiatan}", buat rincian logbook pelaksanaan pekerjaan formal yang rapi.` }
+                    ],
+                    temperature: 0.6
+                })
+            });
+            const data = await response.json();
+            detailTextArea.value = data.choices[0].message.content.trim();
+        } catch (err) {
+            alert("Gagal memproses data DeepSeek.");
+            detailTextArea.placeholder = "Tulis rincian tugas...";
+        }
+    }
+
+    // RESIZER MOUSE DRAG SIDEBAR
+    const sidebar = document.getElementById('mySidebar');
+    const resizer = document.getElementById('sidebarResizer');
+    resizer.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        window.addEventListener('mousemove', doDrag);
+        window.addEventListener('mouseup', () => window.removeEventListener('mousemove', doDrag));
+    });
+    function doDrag(e) {
+        if (!sidebar.classList.contains('closed') && e.clientX >= 250 && e.clientX <= 600) {
+            sidebar.style.width = e.clientX + 'px';
+        }
+    }
+
+    function formatTanggal(dateString) {
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        return new Date(dateString).toLocaleDateString('id-ID', options);
+    }
+
+    // READ & RENDER TAB BERSAMBUNG
+    async function fetchLogs() {
+        try {
+            const targetNIM = users[activeTab].nim;
+            const response = await fetch(`${API_URL}/${targetNIM}`);
+            const data = await response.json();
+            
+            if (!response.ok || data.error) {
+                alert("🔴 Error Server: " + (data.error || "Gagal mengambil data"));
+                return;
+            }
+            
+            currentData = data;
+            currentData.sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
+
+            const logTableBody = document.getElementById('logTableBody');
+            logTableBody.innerHTML = '';
+
+            if (currentData.length === 0) {
+                logTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#aaa; padding: 20px;">Arsip masih kosong.</td></tr>`;
+                return;
+            }
+
+            currentData.forEach((log, index) => {
+                const cleanDate = log.tanggal.split('T')[0];
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td style="text-align:center;">${index + 1}</td>
+                    <td><strong>${cleanDate}</strong></td>
+                    <td>${log.kegiatan.substring(0, 15)}...</td>
+                    <td>${log.detail.substring(0, 20)}...</td>
+                    <td style="text-align:center;">
+                        <button class="btn-sm-action" style="background:#e2f0cb;" onclick="triggerEdit(${index})">📝</button>
+                        <button class="btn-sm-action" style="background:#ffb7b2;" onclick="deleteLog(${log.id})">🗑️</button>
+                    </td>
+                `;
+                logTableBody.appendChild(row);
+            });
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // CREATE & UPDATE
+    // CREATE & UPDATE (Versi Lolos Keamanan InfinityFree)
+    document.getElementById('logForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const tanggal = document.getElementById('tanggal').value;
+        const kegiatan = document.getElementById('kegiatan').value;
+        const detail = document.getElementById('detail').value;
+        const id = document.getElementById('editIndex').value;
+
+        // Menggunakan FormData agar tidak diblokir oleh firewall InfinityFree
+        const formData = new FormData();
+        formData.append('tanggal', tanggal);
+        formData.append('kegiatan', kegiatan);
+        formData.append('detail', detail);
+
+        try {
+            let response;
+            if (id === '') {
+                // Tambah data baru
+                formData.append('user_nim', currentUser.nim);
+                response = await fetch(API_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+            } else {
+                // Update data lama
+                response = await fetch(`${API_URL}/${id}`, {
+                    method: 'POST', // InfinityFree kadang memblokir metode PUT, kita gunakan POST dengan trik deteksi id
+                    body: formData
+                });
+            }
+            
+            resetForm();
+            await fetchLogs();
+        } catch (err) {
+            console.error(err);
+            alert("Gagal menyimpan ke database.");
+        }
+    });
+    function triggerEdit(index) {
+        const log = currentData[index];
+        if (users[activeTab].nim !== currentUser.nim) {
+            alert("Kamu hanya bisa mengedit data di kolom arsip milikmu sendiri ya! 😉");
+            return;
+        }
+        document.getElementById('tanggal').value = log.tanggal.split('T')[0];
+        document.getElementById('kegiatan').value = log.kegiatan;
+        document.getElementById('detail').value = log.detail;
+        document.getElementById('editIndex').value = log.id;
+        document.getElementById('form-title').innerText = "✏️ Edit Arsip Log";
+        document.getElementById('btn-save').innerText = "Perbarui Arsip 🌟";
+        document.getElementById('btn-cancel').style.display = "inline-block";
+    }
+
+    async function deleteLog(id) {
+        if (users[activeTab].nim !== currentUser.nim) {
+            alert("Kamu hanya bisa menghapus data arsip milikmu sendiri! 😉");
+            return;
+        }
+        if (confirm('Hapus log harian ini dari arsip? 🥺')) {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            resetForm();
+            fetchLogs();
+        }
+    }
+
+    function resetForm() {
+        document.getElementById('logForm').reset();
+        document.getElementById('editIndex').value = '';
+        document.getElementById('form-title').innerText = "Input Log Hari Ini";
+        document.getElementById('btn-save').innerText = "Simpan Log ke Arsip 📑";
+        document.getElementById('btn-cancel').style.display = "none";
+    }
+
+    // PDF EKSPOR TABEL RESMI BERSAMBUNG
+    window.exportActiveTabPDF = function() {
+        if(currentData.length === 0) return;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const activeUser = users[activeTab];
+
+        doc.setFont("Helvetica", "bold");
+        doc.text("LAPORAN BUKU PEKERJAAN HARIAN (LOG BOOK)", 14, 15);
+        doc.setFontSize(10);
+        doc.setFont("Helvetica", "normal");
+        doc.text("Pelaksanaan Magang Mahasiswa Program Studi Teknologi Informasi UIN Antasari Banjarmasin", 14, 21);
+        doc.text(`Nama: ${activeUser.nama} | NIM: ${activeUser.nim} | Instansi: PT. Yassa Pratama Abadi | Pembimbing: Pak Yoga`, 14, 27);
+
+        const tableBodyData = currentData.map((log, index) => [
+            index + 1,
+            formatTanggal(log.tanggal.split('T')[0]),
+            log.kegiatan,
+            log.detail,
+            'Pak Yoga'
+        ]);
+
+        doc.autoTable({
+            startY: 33,
+            head: [['No', 'Hari / Tanggal', 'Kegiatan', 'Detail Pelaksanaan Pekerjaan', 'Paraf Pembimbing']],
+            body: tableBodyData,
+            headStyles: { fillColor: [255, 218, 193], textColor: [109, 89, 89], fontStyle: 'bold', halign: 'center' },
+            styles: { font: "Helvetica", fontSize: 9, cellPadding: 4, lineColor: [109, 89, 89], lineWidth: 0.3 }
+        });
+
+        doc.save(`Logbook_Magang_${activeUser.nama}.pdf`);
+    }
+
+   // WORD EKSPOR AMAN (MENGGUNAKAN METODE BLOB HTML-TO-WORD)
+    window.exportActiveTabWord = function() {
+        if (currentData.length === 0) { 
+            alert("Arsip masih kosong, tidak ada data untuk dicetak! 🌸"); 
+            return; 
+        }
+        const activeUser = users[activeTab];
+        
+        // 1. MEMBUAT STRUKTUR HALAMAN HTML UNTUK MS WORD
+        let htmlContent = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+        <head>
+            <title>Logbook Magang</title>
+            <style>
+                body { font-family: 'Arial', sans-serif; font-size: 11pt; color: #333; }
+                h2 { font-size: 14pt; margin-bottom: 5px; text-transform: uppercase; }
+                p { margin: 2px 0; }
+                table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+                th, td { border: 1px solid #000; padding: 6px; text-align: left; font-size: 10pt; }
+                th { background-color: #f2f2f2; font-weight: bold; text-align: center; }
+            </style>
+        </head>
+        <body>
+            <h2>LOGBOOK (BUKU LAPORAN PEKERJAAN HARIAN)</h2>
+            <p><strong>Nama:</strong> ${activeUser.nama} | <strong>NIM:</strong> ${activeUser.nim}</p>
+            <p><strong>Instansi:</strong> PT. Yassa Pratama Abadi | <strong>Pembimbing Lapangan:</strong> Pak Yoga</p>
+            <br/>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 5%">No</th>
+                        <th style="width: 25%">Hari / Tanggal</th>
+                        <th style="width: 25%">Kegiatan</th>
+                        <th style="width: 35%">Detail Pelaksanaan Pekerjaan</th>
+                        <th style="width: 10%">Paraf</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        // 2. MEMASUKKAN BARIS DATA SECARA OTOMATIS
+        currentData.forEach((log, index) => {
+            htmlContent += `
+                <tr>
+                    <td style="text-align:center;">${index + 1}</td>
+                    <td>${formatTanggal(log.tanggal.split('T')[0])}</td>
+                    <td>${log.kegiatan}</td>
+                    <td>${log.detail}</td>
+                    <td style="text-align:center;">Pak Yoga</td>
+                </tr>
+            `;
+        });
+
+        htmlContent += `
+                </tbody>
+            </table>
+        </body>
+        </html>
+        `;
+
+        // 3. PROSES UNDUH SECARA LANGSUNG KEDALAM FORMAT .DOCX / .DOC
+        const blob = new Blob(['\ufeff' + htmlContent], {
+            type: 'application/msword'
+        });
+        
+        // Menggunakan FileSaver untuk mengunduh berkas
+        saveAs(blob, `Logbook_Magang_${activeUser.nama}.doc`);
+    }
+</script>
+</body>
+</html>
